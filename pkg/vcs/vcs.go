@@ -23,8 +23,8 @@ type VCS interface {
 }
 
 func NewVCS(cfg *config.DriftiveConfig, repoConfig *repo.DriftiveRepoConfig) (VCS, error) {
-	if cfg.GithubContext.IsValid() && cfg.GithubToken != "" {
-		ghClient, err := ghutils.GitHubClient(cfg.GithubToken)
+	if cfg.GithubContext.IsValid() && cfg.HasGithubAuth() {
+		ghClient, err := ghutils.GitHubClient(cfg)
 		if err != nil {
 			return nil, err
 		}

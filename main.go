@@ -9,6 +9,8 @@ import (
 	"driftive/pkg/git"
 	"driftive/pkg/notification"
 	"driftive/pkg/notification/driftive"
+	"driftive/pkg/utils"
+	"driftive/pkg/utils/ghutils"
 	"driftive/pkg/vcs"
 	"driftive/pkg/vcs/vcstypes"
 	"errors"
@@ -36,7 +38,7 @@ func determineRepositoryDir(ctx context.Context, repositoryUrl, repositoryPath, 
 	if err != nil {
 		panic(err)
 	}
-	log.Info().Msgf("Cloned repo: %s to %s", repositoryUrl, createdDir)
+	log.Info().Msgf("Cloned repo: %s to %s", utils.RemoveGitRepositoryURLCredentials(repositoryUrl), createdDir)
 
 	return createdDir, true
 }
@@ -46,7 +48,7 @@ type ChangedFile = string
 func prepareStash(ctx context.Context, scmOps vcs.VCS, cfg *config.DriftiveConfig, repoConfig *repo.DriftiveRepoConfig) ([]*vcstypes.VCSIssue, []ChangedFile) {
 	var allOpenIssues []*vcstypes.VCSIssue
 	changedFiles := make([]ChangedFile, 0)
-	if cfg.GithubContext.IsValid() && cfg.GithubToken != "" {
+	if cfg.GithubContext.IsValid() && cfg.HasGithubAuth() {
 		log.Info().Msg("Github context detected.")
 		issues, err := scmOps.GetAllOpenRepoIssues(ctx)
 		if err != nil {
@@ -92,7 +94,18 @@ func main() {
 	cfg := config.ParseConfig(version)
 	ctx := context.Background()
 
-	repoDir, shouldDelete := determineRepositoryDir(ctx, cfg.RepositoryUrl, cfg.RepositoryPath, cfg.Branch)
+	repositoryUrl := cfg.RepositoryUrl
+	if cfg.UsesGithubApp() && cfg.RepositoryPath == "" {
+		token, err := ghutils.InstallationToken(ctx, cfg)
+		if err != nil {
+			log.Fatal().Msgf("Failed to get github app installation token: %v", err)
+		}
+		if repositoryUrl, err = ghutils.URLWithToken(cfg.RepositoryUrl, token); err != nil {
+			log.Fatal().Msgf("Failed to build clone url: %v", err)
+		}
+	}
+
+	repoDir, shouldDelete := determineRepositoryDir(ctx, repositoryUrl, cfg.RepositoryPath, cfg.Branch)
 	if shouldDelete {
 		log.Debug().Msg("Temp dir will be deleted after driftive finishes.")
 		defer os.RemoveAll(repoDir)
@@ -154,9 +167,9 @@ func showInitMessage(cfg *config.DriftiveConfig, repoConfig *repo.DriftiveRepoCo
 		parseOnOff(repoConfig.GitHub.Issues.CloseResolved),
 		repoConfig.GitHub.Issues.MaxOpenIssues)
 
-	if repoConfig.GitHub.Issues.Enabled && (cfg.GithubToken == "" || cfg.GithubContext == nil || cfg.GithubContext.Repository == "" || cfg.GithubContext.RepositoryOwner == "") {
+	if repoConfig.GitHub.Issues.Enabled && (!cfg.HasGithubAuth() || cfg.GithubContext == nil || cfg.GithubContext.Repository == "" || cfg.GithubContext.RepositoryOwner == "") {
 		log.Fatal().Msg("Github issues are enabled but the required Github token or context is not provided. " +
-			"Use the --github-token flag or set the GITHUB_TOKEN environment variable. " +
+			"Use the --github-token flag or the --github-app-id and --github-private-keyfile flags. " +
 			"Also, ensure that the GITHUB_CONTEXT environment variable is set in Github Actions.")
 	}
 }

@@ -19,8 +19,21 @@ type DriftiveConfig struct {
 	GithubToken        string `json:"github_token" yaml:"github_token"`
 	GithubContext      *gh.GithubActionContext
 
+	GithubAppID          int64  `json:"github_app_id" yaml:"github_app_id"`
+	GithubPrivateKeyFile string `json:"github_private_key_file" yaml:"github_private_key_file"`
+
 	DriftiveApiUrl string `json:"api_url" yaml:"api_url"`
 	DriftiveToken  string `json:"token" yaml:"token"`
+}
+
+// UsesGithubApp reports whether GitHub App credentials replace a personal access token.
+func (c *DriftiveConfig) UsesGithubApp() bool {
+	return c.GithubAppID != 0
+}
+
+// HasGithubAuth reports whether any GitHub credential (token or App) is configured.
+func (c *DriftiveConfig) HasGithubAuth() bool {
+	return c.GithubToken != "" || c.UsesGithubApp()
 }
 
 // DriftiveAPIEnabled reports whether the Driftive API can be reached. Live progress reporting and

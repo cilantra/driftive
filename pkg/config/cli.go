@@ -3,8 +3,10 @@ package config
 import (
 	"driftive/pkg/gh"
 	"driftive/pkg/utils"
+	"errors"
 	"flag"
 	"fmt"
+	"net/url"
 	"os"
 	"runtime/debug"
 	"strings"
@@ -20,6 +22,30 @@ func validateArgs(repositoryUrl, repositoryPath, branch string) {
 	if branch == "" && repositoryPath == "" {
 		usageError("--branch is required when --repo-url is provided")
 	}
+}
+
+// validateGithubAuth rejects mixing GitHub App flags with a personal access token,
+// whether the token comes from --github-token or from credentials inside --repo-url.
+func validateGithubAuth(appID int64, keyFile, token, repoUrl string) error {
+	if appID == 0 && keyFile == "" {
+		return nil
+	}
+	if appID == 0 || keyFile == "" {
+		return errors.New("--github-app-id and --github-private-keyfile must be used together")
+	}
+	if token != "" {
+		return errors.New("--github-token cannot be combined with --github-app-id and --github-private-keyfile")
+	}
+	if repoUrl != "" {
+		u, err := url.Parse(repoUrl)
+		if err != nil || u.Scheme != "https" {
+			return errors.New("--repo-url must be an https URL when using a GitHub App")
+		}
+		if u.User != nil {
+			return errors.New("--repo-url must not contain credentials when using a GitHub App")
+		}
+	}
+	return nil
 }
 
 func usageError(msg string) {
@@ -70,6 +96,7 @@ func setUsage() {
 		fmt.Fprintln(out, "Examples:")
 		fmt.Fprintln(out, "  driftive --repo-path ./my-tf-repo")
 		fmt.Fprintln(out, "  driftive --repo-url https://token@github.com/org/repo --branch main")
+		fmt.Fprintln(out, "  driftive --repo-url https://github.com/org/repo --branch main --github-app-id 12345 --github-private-keyfile app.pem")
 		fmt.Fprintln(out, "  driftive --version")
 		fmt.Fprintln(out)
 		fmt.Fprintln(out, "Project discovery and notification routing are configured via driftive.yml")
@@ -86,6 +113,8 @@ func ParseConfig(version string) *DriftiveConfig {
 	var logLevel string
 	var enableStdoutResult bool
 	var githubToken string
+	var githubAppID int64
+	var githubPrivateKeyFile string
 	var driftiveApiUrl string
 	var exitCode bool
 	var showVersion bool
@@ -100,6 +129,8 @@ func ParseConfig(version string) *DriftiveConfig {
 	flag.StringVar(&logLevel, "log-level", "info", "Log level. Options: trace, debug, info, warn, error, fatal, panic")
 	flag.BoolVar(&enableStdoutResult, "stdout", true, "Enable printing drift results to stdout")
 	flag.StringVar(&githubToken, "github-token", "", "Github token")
+	flag.Int64Var(&githubAppID, "github-app-id", 0, "GitHub App ID. Use instead of a token. Needs --github-private-keyfile and GITHUB_CONTEXT.")
+	flag.StringVar(&githubPrivateKeyFile, "github-private-keyfile", "", "Path to the GitHub App private key (PEM file)")
 	flag.BoolVar(&exitCode, "exit-code", false, "Exit with code 1 if any state drift is detected")
 	flag.StringVar(&driftiveApiUrl, "api-url", "https://api.driftive.cloud", "Driftive API URL")
 	flag.BoolVar(&showVersion, "version", false, "Print version information and exit")
@@ -112,6 +143,13 @@ func ParseConfig(version string) *DriftiveConfig {
 	}
 
 	validateArgs(repositoryUrl, repositoryPath, branch)
+	urlInUse := repositoryUrl
+	if repositoryPath != "" {
+		urlInUse = "" // --repo-url is ignored when --repo-path is set
+	}
+	if err := validateGithubAuth(githubAppID, githubPrivateKeyFile, githubToken, urlInUse); err != nil {
+		usageError(err.Error())
+	}
 
 	zerolog.SetGlobalLevel(utils.ParseLogLevel(logLevel))
 
@@ -129,17 +167,19 @@ func ParseConfig(version string) *DriftiveConfig {
 	driftiveToken := parseDriftiveToken()
 
 	return &DriftiveConfig{
-		RepositoryUrl:      repositoryUrl,
-		Branch:             branch,
-		RepositoryPath:     strings.TrimSuffix(repositoryPath, utils.PathSeparator),
-		Concurrency:        concurrency,
-		LogLevel:           logLevel,
-		EnableStdoutResult: enableStdoutResult,
-		SlackWebhookUrl:    slackWebhookUrl,
-		GithubToken:        githubToken,
-		GithubContext:      ghContext,
-		ExitCode:           exitCode,
-		DriftiveApiUrl:     driftiveApiUrl,
-		DriftiveToken:      driftiveToken,
+		RepositoryUrl:        repositoryUrl,
+		Branch:               branch,
+		RepositoryPath:       strings.TrimSuffix(repositoryPath, utils.PathSeparator),
+		Concurrency:          concurrency,
+		LogLevel:             logLevel,
+		EnableStdoutResult:   enableStdoutResult,
+		SlackWebhookUrl:      slackWebhookUrl,
+		GithubToken:          githubToken,
+		GithubAppID:          githubAppID,
+		GithubPrivateKeyFile: githubPrivateKeyFile,
+		GithubContext:        ghContext,
+		ExitCode:             exitCode,
+		DriftiveApiUrl:       driftiveApiUrl,
+		DriftiveToken:        driftiveToken,
 	}
 }

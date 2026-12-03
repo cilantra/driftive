@@ -52,7 +52,9 @@ Driftive can be used as a GitHub action. Check it out [here](https://github.com/
 * `--log-level` - log level. Available options: `debug`, `info`, `warn`, `error` (default: `info`)
 * `--stdout` - log state drifts to stdout (default: `true`)
 * `--github-token` - GitHub token for accessing private repositories
-* `--repo-url` - URL of the repository containing the projects
+* `--github-app-id` - GitHub App ID. Use it instead of a token, together with `--github-private-keyfile`. Needs the `GITHUB_CONTEXT` environment variable (for example `{"repository":"org/repo","repository_owner":"org"}`)
+* `--github-private-keyfile` - path to the GitHub App private key (PEM file)
+* `--repo-url` - URL of the repository containing the projects. With a personal access token, include it in the URL (`https://<token>@github.com/org/repo`). With GitHub App flags, use a plain `https` URL, because driftive adds the token itself. If you pass both a token and the App flags, driftive exits with an error
 * `--branch` - branch to analyze (default: `main`). Required in case of `--repo-url`
 
 #### Repository configuration

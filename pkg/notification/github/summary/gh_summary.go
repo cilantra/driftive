@@ -8,6 +8,7 @@ import (
 	"driftive/pkg/drift"
 	driftiveGithub "driftive/pkg/notification/github/types"
 	"driftive/pkg/notification/report"
+	"driftive/pkg/utils/ghutils"
 	_ "embed"
 	"encoding/json"
 	"fmt"
@@ -98,7 +99,7 @@ func NewGithubSummaryHandler(
 	config *config.DriftiveConfig,
 	repoConfig *repo.DriftiveRepoConfig,
 	dashboardURL string) (*GithubSummaryHandler, error) {
-	ghClient, err := github.NewClient(github.WithAuthToken(config.GithubToken))
+	ghClient, err := ghutils.GitHubClient(config)
 	if err != nil {
 		return nil, err
 	}

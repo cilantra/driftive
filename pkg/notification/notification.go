@@ -98,7 +98,7 @@ func (h *NotificationHandler) HandleNotifications(ctx context.Context, analysisR
 		}
 	}
 
-	if h.repoConfig.GitHub.Issues.Enabled && h.driftiveConfig.GithubToken != "" && h.driftiveConfig.GithubContext != nil {
+	if h.repoConfig.GitHub.Issues.Enabled && h.driftiveConfig.HasGithubAuth() && h.driftiveConfig.GithubContext != nil {
 		log.Info().Msg("Updating Github issues...")
 		gh, err := github.NewGithubIssueNotification(h.driftiveConfig, h.repoConfig, h.vcs, dashboardURL)
 		if err != nil {

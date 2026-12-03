@@ -54,7 +54,7 @@ func NewGithubIssueNotification(config *config.DriftiveConfig, repoConfig *repo.
 		return nil, errors.New(ErrRepoNotProvided)
 	}
 
-	ghClient, err := ghutils.GitHubClient(config.GithubToken)
+	ghClient, err := ghutils.GitHubClient(config)
 	if err != nil {
 		log.Warn().Msg("Github token not provided. Skipping github notification")
 		return nil, err
